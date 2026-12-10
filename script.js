@@ -7,6 +7,34 @@ let allOrders = [];
 let filteredOrders = [];
 let activeFilter = "all";
 let searchTimer = null;
+let prices = {};
+const TYPES = ["Cuci Kering", "Cuci Setrika", "Setrika", "Bed Cover"];
+const reportOrders = () => allOrders.filter((o) => !o.archived);
+
+async function loadPrices() {
+  const data = await api("/api/prices");
+  prices = data.prices || {};
+}
+
+function updateTotal() {
+  const form = $("#order-form");
+  if (!form) return;
+  const type = form.elements.type.value;
+  const weight = Number(form.elements.weight.value) || 0;
+  const perKg = Number(prices[type] || 0);
+  $("#price-per-kg").value = money(perKg);
+  $("#order-total").textContent = money(Math.round(weight * perKg));
+  $("#order-formula").textContent = weight
+    ? `${weight} kg × ${money(perKg)}`
+    : "Isi berat untuk menghitung otomatis";
+}
+
+function renderPriceFields() {
+  $("#price-fields").innerHTML = TYPES.map(
+    (t) => `<label><span class="label-text">${t} (Rp/kg)</span>
+      <input type="number" min="0" step="100" name="${t}" value="${Number(prices[t] || 0)}" /></label>`
+  ).join("");
+}
 
 // ==================== THEME ====================
 const ICON_SUN = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>`;
@@ -172,6 +200,7 @@ function renderNav() {
       <a href="index.html">Dashboard</a>
       <a href="data-laundry.html">Data Laundry</a>
       <a href="laporan.html">Laporan</a>
+      <a href="pengaturan.html">Pengaturan</a>
     </nav>
     <div class="header-actions">
       <button class="icon-button theme-toggle" id="header-theme-toggle" type="button" aria-label="Ubah tema"></button>
@@ -253,11 +282,12 @@ async function refreshCurrentPage() {
 
 // ==================== PAGE RENDERERS ====================
 function renderDashboard() {
-  const active = allOrders.filter((item) => !item.picked_up);
+  const visible = allOrders.filter((item) => !item.archived);
+  const active = visible.filter((item) => !item.picked_up);
   $("#dashboard-name").textContent = currentUser.laundry_name;
-  animateNumber($("#total-orders"), allOrders.length);
+  animateNumber($("#total-orders"), visible.length);
   animateNumber($("#pending-orders"), active.length);
-  animateNumber($("#completed-orders"), allOrders.length - active.length);
+  animateNumber($("#completed-orders"), visible.length - active.length);
 
   $("#active-orders").innerHTML =
     active
@@ -266,8 +296,8 @@ function renderDashboard() {
       <article class="order-item" style="animation-delay:${Math.min(idx * 45, 280)}ms">
         <div class="order-details">
           <strong>${esc(item.customer_name)}</strong>
-          <span>${esc(item.phone)} &middot; ${formatDate(item.received_date)}</span>
-          <small>${esc(item.laundry_type)} &middot; ${item.weight} kg &middot; ${money(item.price)}</small>
+          <span>${item.phone ? esc(item.phone) + " &middot; " : ""}${formatDate(item.received_date)}</span>
+          <small>${esc(item.laundry_type)} &middot; ${item.weight} kg × ${money(item.price_per_kg)} = <b>${money(item.price)}</b></small>
           ${item.notes ? `<div class="order-note">Ket: ${esc(item.notes)}</div>` : ""}
         </div>
         ${statusMarkup(item, true)}
@@ -291,11 +321,12 @@ function renderWarehouse() {
     <tr>
       <td>${index + 1}</td>
       <td><strong>${esc(item.customer_name)}</strong></td>
-      <td>${esc(item.phone)}</td>
+      <td>${item.phone ? esc(item.phone) : "-"}</td>
       <td>${formatDate(item.received_date)}</td>
       <td>${esc(item.laundry_type)}</td>
       <td>${item.weight}</td>
-      <td>${money(item.price)}</td>
+      <td>${money(item.price_per_kg)}</td>
+      <td><strong>${money(item.price)}</strong></td>
       <td class="note-cell">${item.notes ? esc(item.notes) : "-"}</td>
       <td>${statusMarkup(item, true)}</td>
       <td>
@@ -316,48 +347,63 @@ function renderWarehouse() {
 }
 
 function renderReport() {
-  const income = allOrders.reduce((sum, item) => sum + Number(item.price), 0);
-  const weight = allOrders.reduce((sum, item) => sum + Number(item.weight), 0);
+  const list = reportOrders();
+  const income = list.reduce((sum, item) => sum + Number(item.price), 0);
+  const weight = list.reduce((sum, item) => sum + Number(item.weight), 0);
   const uniqueStudents = new Set(
-    allOrders.map((item) => item.customer_name.trim().toLowerCase())
+    list.map((item) => item.customer_name.trim().toLowerCase())
   ).size;
 
   animateNumber($("#report-income"), income, (v) => money(Math.round(v)));
-  animateNumber($("#report-orders"), allOrders.length);
+  animateNumber($("#report-orders"), list.length);
   animateNumber($("#report-students"), uniqueStudents);
   animateNumber($("#report-weight"), weight, (v) => `${v.toFixed(1)} kg`);
 
-  $("#report-body").innerHTML = allOrders
+  $("#report-body").innerHTML = list
     .map(
       (item, index) => `
     <tr>
       <td>${index + 1}</td>
       <td><strong>${esc(item.customer_name)}</strong></td>
-      <td>${esc(item.phone)}</td>
+      <td>${item.phone ? esc(item.phone) : "-"}</td>
       <td>${formatDate(item.received_date)}</td>
       <td>${esc(item.laundry_type)}</td>
       <td>${item.weight}</td>
-      <td>${money(item.price)}</td>
+      <td>${money(item.price_per_kg)}</td>
+      <td><strong>${money(item.price)}</strong></td>
       <td class="note-cell">${item.notes ? esc(item.notes) : "-"}</td>
       <td>${statusMarkup(item, false)}</td>
     </tr>`
     )
     .join("");
 
-  $("#report-empty").hidden = allOrders.length > 0;
+  $("#report-empty").hidden = list.length > 0;
+}
+
+async function resetReport() {
+  if (!confirm("Reset laporan? Semua pesanan yang sudah Selesai akan dihapus dari laporan (data tetap aman di Data Laundry). Pesanan yang masih Dalam Proses tetap ada.")) return;
+  try {
+    const r = await api("/api/report/reset", { method: "POST" });
+    toast(`Laporan direset (${r.archived} pesanan diarsipkan).`, "success");
+    await refreshCurrentPage();
+  } catch (err) {
+    toast(err.message, "error");
+  }
 }
 
 // ==================== EXPORT CSV & EXCEL ====================
 function exportCsv() {
-  if (!allOrders.length) return toast("Belum ada data untuk diekspor.", "error");
-  const rows = allOrders.map((item, index) =>
+  const list = reportOrders();
+  if (!list.length) return toast("Belum ada data untuk diekspor.", "error");
+  const rows = list.map((item, index) =>
     [
       index + 1,
       item.customer_name,
-      item.phone,
+      item.phone || "-",
       formatDate(item.received_date),
       item.laundry_type,
       item.weight,
+      item.price_per_kg,
       item.price,
       item.notes || "-",
       item.picked_up ? "Selesai" : "Dalam Proses"
@@ -365,7 +411,7 @@ function exportCsv() {
       .map((value) => `"${String(value).replaceAll('"', '""')}"`)
       .join(";")
   );
-  const blob = new Blob(["\ufeffNo.;Nama;WhatsApp;Tanggal;Jenis;Berat;Biaya;Keterangan;Status\n" + rows.join("\n")], {
+  const blob = new Blob(["\ufeffNo.;Nama;WhatsApp;Tanggal;Jenis;Berat;Harga per kg;Total;Keterangan;Status\n" + rows.join("\n")], {
     type: "text/csv;charset=utf-8"
   });
   const link = document.createElement("a");
@@ -377,18 +423,20 @@ function exportCsv() {
 }
 
 function exportXlsx() {
-  if (!allOrders.length) return toast("Belum ada data untuk diekspor.", "error");
+  const list = reportOrders();
+  if (!list.length) return toast("Belum ada data untuk diekspor.", "error");
   if (!window.XLSX) return toast("Modul ekspor Excel belum siap. Gunakan Ekspor CSV.", "error");
 
   const data = [
-    ["No.", "Nama Siswa", "WhatsApp", "Tanggal Masuk", "Jenis", "Berat (kg)", "Biaya (Rp)", "Keterangan", "Status"],
-    ...allOrders.map((item, index) => [
+    ["No.", "Nama Siswa", "WhatsApp", "Tanggal Masuk", "Jenis", "Berat (kg)", "Harga/kg (Rp)", "Total (Rp)", "Keterangan", "Status"],
+    ...list.map((item, index) => [
       index + 1,
       item.customer_name,
-      item.phone,
+      item.phone || "-",
       formatDate(item.received_date),
       item.laundry_type,
       item.weight,
+      item.price_per_kg,
       item.price,
       item.notes || "-",
       item.picked_up ? "Selesai" : "Dalam Proses"
@@ -403,6 +451,7 @@ function exportXlsx() {
     { wch: 18 },
     { wch: 18 },
     { wch: 12 },
+    { wch: 14 },
     { wch: 16 },
     { wch: 28 },
     { wch: 18 }
@@ -521,9 +570,14 @@ function mountDashboard() {
   $("#dashboard-view").hidden = false;
   $("#order-form input[name=date]").value = today();
   renderDashboard();
+  loadPrices().then(updateTotal);
 
   if (dashboardMounted) return;
   dashboardMounted = true;
+
+  $("#order-form").oninput = updateTotal;
+  $("#order-form").onchange = updateTotal;
+
 
   $("#active-orders").onchange = (event) => {
     if (event.target.matches('input[type="checkbox"][data-id]')) {
@@ -542,19 +596,17 @@ function mountDashboard() {
       received_date: String(form.get("date") || ""),
       laundry_type: String(form.get("type") || "Cuci Kering"),
       weight: Number(form.get("weight")),
-      price: Number(form.get("price")) || 0,
       notes: String(form.get("notes") || "").trim()
     };
 
     if (
       !payload.customer_name ||
-      !/^\+?[0-9\s-]{8,16}$/.test(payload.phone) ||
+      (payload.phone && !/^\+?[0-9\s-]{8,16}$/.test(payload.phone)) ||
       !payload.received_date ||
       payload.weight < 0.1 ||
-      payload.weight > 160 ||
-      payload.price < 0
+      payload.weight > 160
     ) {
-      return notice("Lengkapi data, nomor WhatsApp valid, dan pastikan berat 0.1–160 kg.");
+      return notice("Lengkapi data, nomor WhatsApp (jika diisi) valid, dan pastikan berat 0.1–160 kg.");
     }
 
     const submitBtn = event.target.querySelector('button[type="submit"]');
@@ -566,6 +618,7 @@ function mountDashboard() {
       });
       event.target.reset();
       $("#order-form input[name=date]").value = today();
+      updateTotal();
       await fetchAllOrders();
       renderDashboard();
       notice("Pendataan berhasil disimpan.", "success");
@@ -642,12 +695,42 @@ async function init() {
     };
   }
 
+  if (page === "pengaturan.html") {
+    await loadPrices();
+    renderPriceFields();
+    $("#price-form").onsubmit = async (event) => {
+      event.preventDefault();
+      const body = {};
+      TYPES.forEach((t) => {
+        body[t] = Number(event.target.elements[t].value) || 0;
+      });
+      try {
+        const data = await api("/api/prices", { method: "PUT", body: JSON.stringify({ prices: body }) });
+        prices = data.prices;
+        toast("Harga layanan disimpan.", "success");
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    };
+  }
+
   if (page === "laporan.html") {
     await fetchAllOrders();
     renderReport();
     $("#report-export").onclick = exportCsv;
     $("#report-export-xlsx").onclick = exportXlsx;
+    $("#report-reset").onclick = resetReport;
   }
 }
 
 document.addEventListener("DOMContentLoaded", init);
+
+// Fade-out fallback for browsers without cross-document View Transitions
+document.addEventListener("click", (e) => {
+  const a = e.target.closest(".site-nav a, .brand");
+  if (!a || a.target || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  if (window.CSS && CSS.supports("view-transition-name: x") && "onpagereveal" in window) return;
+  e.preventDefault();
+  document.body.classList.add("page-leaving");
+  setTimeout(() => (location.href = a.href), 180);
+});

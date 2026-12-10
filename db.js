@@ -58,6 +58,16 @@ async function ensureInitialized() {
         )
       `);
 
+      await pgPool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS price_per_kg DOUBLE PRECISION NOT NULL DEFAULT 0`);
+      await pgPool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS archived INTEGER NOT NULL DEFAULT 0`);
+      await pgPool.query(`
+        CREATE TABLE IF NOT EXISTS service_prices (
+          user_id VARCHAR(36) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          laundry_type VARCHAR(60) NOT NULL,
+          price_per_kg DOUBLE PRECISION NOT NULL DEFAULT 0,
+          PRIMARY KEY (user_id, laundry_type)
+        )
+      `);
       await pgPool.query(`CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders(user_id)`);
       await pgPool.query(`CREATE INDEX IF NOT EXISTS idx_orders_picked_up ON orders(picked_up)`);
       return pgPool;
@@ -113,6 +123,27 @@ async function ensureInitialized() {
         CONSTRAINT fk_orders_user
           FOREIGN KEY (user_id) REFERENCES users(id)
           ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+
+    for (const ddl of [
+      "ALTER TABLE orders ADD COLUMN price_per_kg DECIMAL(12, 2) NOT NULL DEFAULT 0",
+      "ALTER TABLE orders ADD COLUMN archived TINYINT(1) NOT NULL DEFAULT 0"
+    ]) {
+      try {
+        await mysqlPool.query(ddl);
+      } catch (e) {
+        if (e.code !== "ER_DUP_FIELDNAME") throw e;
+      }
+    }
+
+    await mysqlPool.query(`
+      CREATE TABLE IF NOT EXISTS service_prices (
+        user_id VARCHAR(36) NOT NULL,
+        laundry_type VARCHAR(60) NOT NULL,
+        price_per_kg DECIMAL(12, 2) NOT NULL DEFAULT 0,
+        PRIMARY KEY (user_id, laundry_type),
+        CONSTRAINT fk_prices_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     `);
 

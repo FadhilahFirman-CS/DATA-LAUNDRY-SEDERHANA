@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pengaturan | LaundryKu</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        var saved = localStorage.getItem("laundryku-theme");
+        var theme =
+          saved || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      })();
+    </script>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="app-page">
+      <header id="app-header" class="app-header"></header>
+
+      <section class="page-title fade-up">
+        <p class="eyebrow">PENGATURAN</p>
+        <h1>Pengaturan</h1>
+        <p>Atur harga per kg untuk setiap jenis layanan laundry.</p>
+      </section>
+
+      <section class="panel price-panel fade-up">
+        <div class="panel-heading">
+          <p class="eyebrow">LAYANAN</p>
+          <h2>Harga per kg</h2>
+        </div>
+        <form id="price-form" class="form-stack">
+          <div id="price-fields" class="price-fields"></div>
+          <button class="button button-primary" type="submit">Simpan Harga</button>
+        </form>
+      </section>
+    </main>
+
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+    <script src="script.js"></script>
+  </body>
+</html>

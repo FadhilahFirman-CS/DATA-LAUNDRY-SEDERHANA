@@ -169,8 +169,8 @@
               <input name="customer" required placeholder="Contoh: Devina" />
             </label>
             <label>
-              <span class="label-text">Nomor WhatsApp</span>
-              <input name="phone" required inputmode="tel" placeholder="08xxxxxxxxxx" />
+              <span class="label-text">Nomor WhatsApp <small class="optional-tag">(opsional)</small></span>
+              <input name="phone" inputmode="tel" placeholder="08xxxxxxxxxx" />
             </label>
             <div class="field-row">
               <label>
@@ -202,9 +202,14 @@
                 </select>
               </label>
               <label>
-                <span class="label-text">Biaya (Rp)</span>
-                <input name="price" type="number" min="0" required placeholder="20000" />
+                <span class="label-text">Harga per kg</span>
+                <input id="price-per-kg" type="text" readonly tabindex="-1" value="Rp 0" />
               </label>
+            </div>
+            <div class="total-box">
+              <span>Total Biaya</span>
+              <strong id="order-total">Rp 0</strong>
+              <small id="order-formula">Isi berat untuk menghitung otomatis</small>
             </div>
             <label>
               <span class="label-text">Keterangan <small class="optional-tag">(opsional)</small></span>
