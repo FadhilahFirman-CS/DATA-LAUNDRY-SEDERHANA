@@ -1,0 +1,34 @@
+CREATE DATABASE IF NOT EXISTS laundryku
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE laundryku;
+
+CREATE TABLE IF NOT EXISTS users (
+  id VARCHAR(36) PRIMARY KEY,
+  laundry_name VARCHAR(150) NOT NULL,
+  email VARCHAR(190) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS orders (
+  id VARCHAR(36) PRIMARY KEY,
+  user_id VARCHAR(36) NOT NULL,
+  customer_name VARCHAR(150) NOT NULL,
+  phone VARCHAR(30) NOT NULL,
+  received_date DATE NOT NULL,
+  laundry_type VARCHAR(60) NOT NULL,
+  weight DECIMAL(6, 2) NOT NULL,
+  price DECIMAL(12, 2) NOT NULL DEFAULT 0,
+  notes TEXT NOT NULL,
+  picked_up TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_orders_user_id (user_id),
+  INDEX idx_orders_picked_up (picked_up),
+  INDEX idx_orders_created_at (created_at),
+  CONSTRAINT fk_orders_user
+    FOREIGN KEY (user_id) REFERENCES users(id)
+    ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -57,7 +57,7 @@ function setAuthCookie(res, user) {
 }
 
 // Middleware: require authenticated user
-function requireAuth(req, res, next) {
+async function requireAuth(req, res, next) {
   const token = req.cookies[COOKIE_NAME];
   if (!token) {
     return res.status(401).json({ error: "Sesi tidak ditemukan. Silakan masuk kembali." });
@@ -65,9 +65,11 @@ function requireAuth(req, res, next) {
 
   try {
     const payload = jwt.verify(token, JWT_SECRET);
-    const user = db
-      .prepare("SELECT id, laundry_name, email, created_at FROM users WHERE id = ?")
-      .get(payload.id);
+    const rows = await db.query(
+      "SELECT id, laundry_name, email, created_at FROM users WHERE id = ? LIMIT 1",
+      [payload.id]
+    );
+    const user = rows[0];
 
     if (!user) {
       res.clearCookie(COOKIE_NAME, { path: "/" });
@@ -76,7 +78,12 @@ function requireAuth(req, res, next) {
 
     req.user = user;
     return next();
-  } catch {
+  } catch (err) {
+    if (err.code === "ECONNREFUSED") {
+      return res.status(503).json({
+        error: "Tidak dapat terhubung ke MySQL XAMPP. Pastikan MySQL di XAMPP Control Panel sudah Start."
+      });
+    }
     res.clearCookie(COOKIE_NAME, { path: "/" });
     return res.status(401).json({ error: "Sesi telah berakhir. Silakan masuk kembali." });
   }
@@ -100,25 +107,34 @@ app.post("/api/auth/register", async (req, res) => {
       return res.status(400).json({ error: "Password minimal 6 karakter." });
     }
 
-    const existing = db.prepare("SELECT id FROM users WHERE email = ?").get(email);
-    if (existing) {
+    const existing = await db.query("SELECT id FROM users WHERE email = ? LIMIT 1", [email]);
+    if (existing.length > 0) {
       return res.status(409).json({ error: "Email sudah terdaftar." });
     }
 
     const id = crypto.randomUUID();
     const passwordHash = await bcrypt.hash(password, 10);
-    const createdAt = new Date().toISOString();
 
-    db.prepare(
-      "INSERT INTO users (id, laundry_name, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)"
-    ).run(id, laundryName, email, passwordHash, createdAt);
+    await db.query(
+      "INSERT INTO users (id, laundry_name, email, password_hash) VALUES (?, ?, ?, ?)",
+      [id, laundryName, email, passwordHash]
+    );
 
-    const user = { id, laundry_name: laundryName, email, created_at: createdAt };
+    const rows = await db.query(
+      "SELECT id, laundry_name, email, created_at FROM users WHERE id = ? LIMIT 1",
+      [id]
+    );
+    const user = rows[0];
+
     setAuthCookie(res, user);
-
     return res.status(201).json({ user });
   } catch (err) {
     console.error("Register error:", err);
+    if (err.code === "ECONNREFUSED") {
+      return res.status(503).json({
+        error: "Tidak dapat terhubung ke MySQL XAMPP. Pastikan MySQL di XAMPP Control Panel sudah Start."
+      });
+    }
     return res.status(500).json({ error: "Terjadi kesalahan saat mendaftarkan akun." });
   }
 });
@@ -132,11 +148,11 @@ app.post("/api/auth/login", async (req, res) => {
       return res.status(400).json({ error: "Masukkan email/nama laundry dan password." });
     }
 
-    const userRow = db
-      .prepare(
-        "SELECT id, laundry_name, email, password_hash, created_at FROM users WHERE lower(email) = lower(?) OR lower(laundry_name) = lower(?) LIMIT 1"
-      )
-      .get(identifier, identifier);
+    const rows = await db.query(
+      "SELECT id, laundry_name, email, password_hash, created_at FROM users WHERE LOWER(email) = LOWER(?) OR LOWER(laundry_name) = LOWER(?) LIMIT 1",
+      [identifier, identifier]
+    );
+    const userRow = rows[0];
 
     if (!userRow) {
       return res.status(401).json({ error: "Akun belum terdaftar atau password salah." });
@@ -158,6 +174,11 @@ app.post("/api/auth/login", async (req, res) => {
     return res.json({ user });
   } catch (err) {
     console.error("Login error:", err);
+    if (err.code === "ECONNREFUSED") {
+      return res.status(503).json({
+        error: "Tidak dapat terhubung ke MySQL XAMPP. Pastikan MySQL di XAMPP Control Panel sudah Start."
+      });
+    }
     return res.status(500).json({ error: "Terjadi kesalahan saat masuk." });
   }
 });
@@ -173,7 +194,7 @@ app.get("/api/auth/me", requireAuth, (req, res) => {
 
 // ==================== ORDERS ENDPOINTS ====================
 
-app.get("/api/orders", requireAuth, (req, res) => {
+app.get("/api/orders", requireAuth, async (req, res) => {
   try {
     const search = String(req.query.search || "").trim().toLowerCase();
     const status = String(req.query.status || "all").trim().toLowerCase();
@@ -188,16 +209,18 @@ app.get("/api/orders", requireAuth, (req, res) => {
     }
 
     if (search) {
-      sql += " AND (lower(customer_name) LIKE ? OR lower(phone) LIKE ? OR lower(notes) LIKE ?)";
+      sql += " AND (LOWER(customer_name) LIKE ? OR LOWER(phone) LIKE ? OR LOWER(notes) LIKE ?)";
       const pattern = `%${search}%`;
       params.push(pattern, pattern, pattern);
     }
 
     sql += " ORDER BY created_at DESC";
 
-    const rows = db.prepare(sql).all(...params);
+    const rows = await db.query(sql, params);
     const orders = rows.map((row) => ({
       ...row,
+      weight: Number(row.weight),
+      price: Number(row.price),
       picked_up: Boolean(row.picked_up)
     }));
 
@@ -208,7 +231,7 @@ app.get("/api/orders", requireAuth, (req, res) => {
   }
 });
 
-app.post("/api/orders", requireAuth, (req, res) => {
+app.post("/api/orders", requireAuth, async (req, res) => {
   try {
     const customerName = String(req.body?.customer_name || "").trim();
     const phone = String(req.body?.phone || "").trim();
@@ -238,16 +261,23 @@ app.post("/api/orders", requireAuth, (req, res) => {
     }
 
     const id = crypto.randomUUID();
-    const now = new Date().toISOString();
 
-    db.prepare(
-      `INSERT INTO orders (id, user_id, customer_name, phone, received_date, laundry_type, weight, price, notes, picked_up, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
-    ).run(id, req.user.id, customerName, phone, receivedDate, laundryType, weight, price, notes, now, now);
+    await db.query(
+      `INSERT INTO orders (id, user_id, customer_name, phone, received_date, laundry_type, weight, price, notes, picked_up)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+      [id, req.user.id, customerName, phone, receivedDate, laundryType, weight, price, notes]
+    );
 
-    const created = db.prepare("SELECT * FROM orders WHERE id = ?").get(id);
+    const rows = await db.query("SELECT * FROM orders WHERE id = ? LIMIT 1", [id]);
+    const created = rows[0];
+
     return res.status(201).json({
-      order: { ...created, picked_up: Boolean(created.picked_up) }
+      order: {
+        ...created,
+        weight: Number(created.weight),
+        price: Number(created.price),
+        picked_up: Boolean(created.picked_up)
+      }
     });
   } catch (err) {
     console.error("Create order error:", err);
@@ -255,30 +285,36 @@ app.post("/api/orders", requireAuth, (req, res) => {
   }
 });
 
-app.patch("/api/orders/:id", requireAuth, (req, res) => {
+app.patch("/api/orders/:id", requireAuth, async (req, res) => {
   try {
     const { id } = req.params;
     const pickedUp = req.body?.picked_up ? 1 : 0;
 
-    const existing = db
-      .prepare("SELECT id FROM orders WHERE id = ? AND user_id = ?")
-      .get(id, req.user.id);
+    const existing = await db.query(
+      "SELECT id FROM orders WHERE id = ? AND user_id = ? LIMIT 1",
+      [id, req.user.id]
+    );
 
-    if (!existing) {
+    if (existing.length === 0) {
       return res.status(404).json({ error: "Data laundry tidak ditemukan." });
     }
 
-    const now = new Date().toISOString();
-    db.prepare("UPDATE orders SET picked_up = ?, updated_at = ? WHERE id = ? AND user_id = ?").run(
+    await db.query("UPDATE orders SET picked_up = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ?", [
       pickedUp,
-      now,
       id,
       req.user.id
-    );
+    ]);
 
-    const updated = db.prepare("SELECT * FROM orders WHERE id = ?").get(id);
+    const rows = await db.query("SELECT * FROM orders WHERE id = ? LIMIT 1", [id]);
+    const updated = rows[0];
+
     return res.json({
-      order: { ...updated, picked_up: Boolean(updated.picked_up) }
+      order: {
+        ...updated,
+        weight: Number(updated.weight),
+        price: Number(updated.price),
+        picked_up: Boolean(updated.picked_up)
+      }
     });
   } catch (err) {
     console.error("Update order error:", err);
@@ -286,14 +322,15 @@ app.patch("/api/orders/:id", requireAuth, (req, res) => {
   }
 });
 
-app.delete("/api/orders/:id", requireAuth, (req, res) => {
+app.delete("/api/orders/:id", requireAuth, async (req, res) => {
   try {
     const { id } = req.params;
-    const result = db
-      .prepare("DELETE FROM orders WHERE id = ? AND user_id = ?")
-      .run(id, req.user.id);
+    const result = await db.query("DELETE FROM orders WHERE id = ? AND user_id = ?", [
+      id,
+      req.user.id
+    ]);
 
-    if (result.changes === 0) {
+    if (result.affectedRows === 0) {
       return res.status(404).json({ error: "Data laundry tidak ditemukan." });
     }
 
@@ -305,9 +342,19 @@ app.delete("/api/orders/:id", requireAuth, (req, res) => {
 });
 
 if (!process.env.VERCEL) {
-  app.listen(PORT, () => {
-    console.log(`LaundryKu server berjalan di http://localhost:${PORT}`);
-  });
+  db.ensureInitialized()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(
+          `LaundryKu server berjalan di http://localhost:${PORT} (MySQL: ${db.DB_CONFIG.host}:${db.DB_CONFIG.port}/${db.DB_CONFIG.database})`
+        );
+      });
+    })
+    .catch((err) => {
+      console.error("Gagal menghubungkan ke MySQL XAMPP:", err.message);
+      console.error("Pastikan MySQL di XAMPP Control Panel sudah dinyalakan (Start).");
+      process.exit(1);
+    });
 }
 
 module.exports = app;

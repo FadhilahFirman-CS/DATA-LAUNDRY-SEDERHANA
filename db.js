@@ -1,27 +1,147 @@
-const fs = require("node:fs");
-const path = require("node:path");
-const { DatabaseSync } = require("node:sqlite");
+const mysql = require("mysql2/promise");
+const { Pool } = require("pg");
 
-const defaultDbPath = process.env.VERCEL
-  ? path.join("/tmp", "laundryku.db")
-  : path.join(__dirname, "laundryku.db");
-const dbPath = process.env.DB_PATH || defaultDbPath;
-const schemaPath = path.join(__dirname, "schema.sql");
+const POSTGRES_URL = process.env.DATABASE_URL || process.env.POSTGRES_URL || "";
+const USE_POSTGRES = Boolean(POSTGRES_URL);
 
-const db = new DatabaseSync(dbPath);
+const DB_CONFIG = {
+  host: process.env.MYSQL_HOST || "127.0.0.1",
+  port: Number(process.env.MYSQL_PORT) || 3306,
+  user: process.env.MYSQL_USER || "root",
+  password: process.env.MYSQL_PASSWORD || "",
+  database: process.env.MYSQL_DATABASE || "laundryku"
+};
 
-// Enable foreign keys and WAL mode for better concurrency and integrity
-db.exec("PRAGMA foreign_keys = ON;");
-db.exec("PRAGMA journal_mode = WAL;");
+let mysqlPool = null;
+let pgPool = null;
+let initPromise = null;
 
-// Initialize tables from schema.sql
-const schemaSql = fs.readFileSync(schemaPath, "utf8");
-db.exec(schemaSql);
-
-// Auto-migrate existing databases: add `notes` column if missing
-const orderCols = db.prepare("PRAGMA table_info(orders)").all();
-if (!orderCols.some((col) => col.name === "notes")) {
-  db.exec("ALTER TABLE orders ADD COLUMN notes TEXT NOT NULL DEFAULT '';");
+function toPgSql(sql) {
+  let index = 0;
+  return sql.replace(/\?/g, () => `$${++index}`);
 }
 
-module.exports = db;
+async function ensureInitialized() {
+  if (initPromise) return initPromise;
+
+  initPromise = (async () => {
+    if (USE_POSTGRES) {
+      pgPool = new Pool({
+        connectionString: POSTGRES_URL,
+        ssl: { rejectUnauthorized: false }
+      });
+
+      await pgPool.query(`
+        CREATE TABLE IF NOT EXISTS users (
+          id VARCHAR(36) PRIMARY KEY,
+          laundry_name VARCHAR(150) NOT NULL,
+          email VARCHAR(190) NOT NULL UNIQUE,
+          password_hash VARCHAR(255) NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+
+      await pgPool.query(`
+        CREATE TABLE IF NOT EXISTS orders (
+          id VARCHAR(36) PRIMARY KEY,
+          user_id VARCHAR(36) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          customer_name VARCHAR(150) NOT NULL,
+          phone VARCHAR(30) NOT NULL,
+          received_date VARCHAR(20) NOT NULL,
+          laundry_type VARCHAR(60) NOT NULL,
+          weight DOUBLE PRECISION NOT NULL,
+          price DOUBLE PRECISION NOT NULL DEFAULT 0,
+          notes TEXT NOT NULL DEFAULT '',
+          picked_up INTEGER NOT NULL DEFAULT 0,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+
+      await pgPool.query(`CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders(user_id)`);
+      await pgPool.query(`CREATE INDEX IF NOT EXISTS idx_orders_picked_up ON orders(picked_up)`);
+      return pgPool;
+    }
+
+    // Local XAMPP MySQL
+    const bootstrapConn = await mysql.createConnection({
+      host: DB_CONFIG.host,
+      port: DB_CONFIG.port,
+      user: DB_CONFIG.user,
+      password: DB_CONFIG.password
+    });
+
+    await bootstrapConn.query(
+      `CREATE DATABASE IF NOT EXISTS \`${DB_CONFIG.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+    );
+    await bootstrapConn.end();
+
+    mysqlPool = mysql.createPool({
+      ...DB_CONFIG,
+      waitForConnections: true,
+      connectionLimit: 10,
+      dateStrings: true
+    });
+
+    await mysqlPool.query(`
+      CREATE TABLE IF NOT EXISTS users (
+        id VARCHAR(36) PRIMARY KEY,
+        laundry_name VARCHAR(150) NOT NULL,
+        email VARCHAR(190) NOT NULL UNIQUE,
+        password_hash VARCHAR(255) NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+
+    await mysqlPool.query(`
+      CREATE TABLE IF NOT EXISTS orders (
+        id VARCHAR(36) PRIMARY KEY,
+        user_id VARCHAR(36) NOT NULL,
+        customer_name VARCHAR(150) NOT NULL,
+        phone VARCHAR(30) NOT NULL,
+        received_date DATE NOT NULL,
+        laundry_type VARCHAR(60) NOT NULL,
+        weight DECIMAL(6, 2) NOT NULL,
+        price DECIMAL(12, 2) NOT NULL DEFAULT 0,
+        notes TEXT NOT NULL,
+        picked_up TINYINT(1) NOT NULL DEFAULT 0,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_orders_user_id (user_id),
+        INDEX idx_orders_picked_up (picked_up),
+        INDEX idx_orders_created_at (created_at),
+        CONSTRAINT fk_orders_user
+          FOREIGN KEY (user_id) REFERENCES users(id)
+          ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+
+    return mysqlPool;
+  })();
+
+  try {
+    return await initPromise;
+  } catch (err) {
+    initPromise = null;
+    throw err;
+  }
+}
+
+async function query(sql, params = []) {
+  await ensureInitialized();
+  if (USE_POSTGRES) {
+    const result = await pgPool.query(toPgSql(sql), params);
+    const rows = result.rows || [];
+    rows.affectedRows = result.rowCount || 0;
+    return rows;
+  }
+  const [rows] = await mysqlPool.execute(sql, params);
+  return rows;
+}
+
+module.exports = {
+  ensureInitialized,
+  query,
+  DB_CONFIG,
+  USE_POSTGRES
+};
