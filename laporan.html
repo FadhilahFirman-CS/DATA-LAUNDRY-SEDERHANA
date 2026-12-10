@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Laporan | LaundryKu</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        var saved = localStorage.getItem("laundryku-theme");
+        var theme =
+          saved || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      })();
+    </script>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="app-page">
+      <header id="app-header" class="app-header"></header>
+
+      <section class="page-title fade-up">
+        <p class="eyebrow">LAPORAN</p>
+        <h1>Laporan Data Pelanggan</h1>
+        <p>Rekap seluruh pendataan laundry siswa dan ekspor ke CSV atau Excel.</p>
+      </section>
+
+      <section class="summary-grid report-grid fade-up">
+        <article class="summary-card">
+          <div class="summary-head">
+            <span>Total Pendapatan</span>
+            <div class="summary-icon icon-teal">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="1" x2="12" y2="23" />
+                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+              </svg>
+            </div>
+          </div>
+          <strong id="report-income">Rp 0</strong>
+          <small>total biaya</small>
+        </article>
+
+        <article class="summary-card">
+          <div class="summary-head">
+            <span>Total Transaksi</span>
+            <div class="summary-icon icon-sky">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+              </svg>
+            </div>
+          </div>
+          <strong id="report-orders">0</strong>
+          <small>pesanan</small>
+        </article>
+
+        <article class="summary-card">
+          <div class="summary-head">
+            <span>Jumlah Siswa</span>
+            <div class="summary-icon icon-indigo">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </div>
+          </div>
+          <strong id="report-students">0</strong>
+          <small>pelanggan unik</small>
+        </article>
+
+        <article class="summary-card">
+          <div class="summary-head">
+            <span>Total Berat</span>
+            <div class="summary-icon icon-amber">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <path d="M16 10a4 4 0 0 1-8 0" />
+              </svg>
+            </div>
+          </div>
+          <strong id="report-weight">0 kg</strong>
+          <small>total cucian</small>
+        </article>
+      </section>
+
+      <section class="panel table-panel fade-up">
+        <div class="panel-heading panel-heading-row">
+          <div>
+            <p class="eyebrow">DATA PELANGGAN</p>
+            <h2>Rincian Laundry</h2>
+          </div>
+          <div class="action-group">
+            <button class="button button-secondary" id="report-export" type="button">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Ekspor CSV
+            </button>
+            <button class="button button-primary-sm" id="report-export-xlsx" type="button">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="8" y1="13" x2="16" y2="13" />
+                <line x1="8" y1="17" x2="16" y2="17" />
+              </svg>
+              Ekspor Excel
+            </button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>No.</th>
+                <th>Nama Siswa</th>
+                <th>WhatsApp</th>
+                <th>Tanggal Masuk</th>
+                <th>Jenis</th>
+                <th>Berat (kg)</th>
+                <th>Biaya (Rp)</th>
+                <th>Keterangan</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="report-body"></tbody>
+          </table>
+        </div>
+        <p id="report-empty" class="empty-message" hidden>
+          Belum ada data laundry untuk dilaporkan.
+        </p>
+      </section>
+    </main>
+
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+    <script src="script.js"></script>
+  </body>
+</html>

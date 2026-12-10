@@ -1,0 +1,16 @@
+{
+  "name": "laundryku",
+  "version": "2.0.0",
+  "description": "Aplikasi manajemen laundry berbasis Express.js dan SQLite",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2"
+  }
+}

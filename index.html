@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LaundryKu | Manajemen Laundry</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        var saved = localStorage.getItem("laundryku-theme");
+        var theme =
+          saved || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      })();
+    </script>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="login-view" class="login-view">
+      <div class="login-topbar">
+        <button
+          class="icon-button theme-toggle"
+          id="login-theme-toggle"
+          type="button"
+          aria-label="Ubah tema"
+          title="Ubah tema Light / Dark"
+        ></button>
+      </div>
+
+      <section class="login-card fade-up">
+        <div class="login-brand">
+          <img class="logo-mark" src="Logo%20LaundryKu.png" alt="Logo LaundryKu" />
+          <div>
+            <p class="eyebrow" id="auth-eyebrow">DATA LAUNDRY DIGITAL</p>
+            <h1 id="auth-title">Masuk ke LaundryKu</h1>
+          </div>
+        </div>
+        <p class="muted" id="auth-description">
+          Kelola pendataan laundry siswa secara cepat, rapi, dan terpusat.
+        </p>
+
+        <div class="auth-tabs" role="tablist" aria-label="Mode autentikasi">
+          <button class="auth-tab active" id="tab-login" type="button" role="tab" aria-selected="true">
+            Masuk
+          </button>
+          <button class="auth-tab" id="tab-register" type="button" role="tab" aria-selected="false">
+            Daftar
+          </button>
+        </div>
+
+        <form id="auth-form" class="form-stack" method="post" novalidate>
+          <label id="name-wrap">
+            <span class="label-text">Username / Email</span>
+            <input name="name" required placeholder="admin@laundryku.id" autocomplete="username" />
+          </label>
+          <label id="email-wrap" hidden>
+            <span class="label-text">Email</span>
+            <input name="email" type="email" placeholder="admin@laundryku.id" autocomplete="email" />
+          </label>
+          <label>
+            <span class="label-text">Password</span>
+            <input
+              name="password"
+              type="password"
+              required
+              placeholder="Minimal 6 karakter"
+              autocomplete="current-password"
+            />
+          </label>
+          <label id="confirm-wrap" hidden>
+            <span class="label-text">Konfirmasi Password</span>
+            <input
+              name="confirm"
+              type="password"
+              placeholder="Ulangi password"
+              autocomplete="new-password"
+            />
+          </label>
+          <button class="button button-primary" id="auth-submit" type="submit">Masuk</button>
+        </form>
+
+        <div id="app-notice" class="app-notice" role="alert" aria-live="polite" hidden></div>
+        <button class="text-button" id="auth-switch" type="button">
+          Belum punya akun? Buat akun
+        </button>
+      </section>
+    </main>
+
+    <main id="dashboard-view" class="app-page" hidden>
+      <header id="app-header" class="app-header"></header>
+
+      <section class="hero-card fade-up">
+        <div class="hero-copy">
+          <p class="eyebrow">DASHBOARD</p>
+          <h1>Halo, <span id="dashboard-name"></span></h1>
+          <p>Ringkasan pendataan laundry siswa secara real-time.</p>
+        </div>
+        <div class="hero-actions">
+          <small class="export-hint">Ingin mengekspor data? Buka menu Laporan.</small>
+          <a class="button button-hero" href="laporan.html">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="16" y1="13" x2="8" y2="13" />
+              <line x1="16" y1="17" x2="8" y2="17" />
+            </svg>
+            Lihat Laporan &amp; Ekspor
+          </a>
+        </div>
+      </section>
+
+      <section class="summary-grid fade-up">
+        <article class="summary-card">
+          <div class="summary-head">
+            <span>Total Laundry</span>
+            <div class="summary-icon icon-sky">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+              </svg>
+            </div>
+          </div>
+          <strong id="total-orders">0</strong>
+          <small>pesanan tercatat</small>
+        </article>
+
+        <article class="summary-card">
+          <div class="summary-head">
+            <span>Dalam Proses</span>
+            <div class="summary-icon icon-amber">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+            </div>
+          </div>
+          <strong id="pending-orders">0</strong>
+          <small>belum diambil</small>
+        </article>
+
+        <article class="summary-card">
+          <div class="summary-head">
+            <span>Selesai</span>
+            <div class="summary-icon icon-teal">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                <polyline points="22 4 12 14.01 9 11.01" />
+              </svg>
+            </div>
+          </div>
+          <strong id="completed-orders">0</strong>
+          <small>sudah diambil</small>
+        </article>
+      </section>
+
+      <section class="content-grid fade-up">
+        <form id="order-form" class="panel form-panel">
+          <div class="panel-heading">
+            <p class="eyebrow">PENDATAAN BARU</p>
+            <h2>Tambah Laundry Siswa</h2>
+          </div>
+          <div class="form-stack">
+            <label>
+              <span class="label-text">Nama Siswa</span>
+              <input name="customer" required placeholder="Contoh: Devina" />
+            </label>
+            <label>
+              <span class="label-text">Nomor WhatsApp</span>
+              <input name="phone" required inputmode="tel" placeholder="08xxxxxxxxxx" />
+            </label>
+            <div class="field-row">
+              <label>
+                <span class="label-text">Tanggal Masuk</span>
+                <input name="date" type="date" required />
+              </label>
+              <label>
+                <span class="label-text">Jumlah Laundry (kg)</span>
+                <input
+                  name="weight"
+                  type="number"
+                  min="0.1"
+                  max="160"
+                  step="0.1"
+                  required
+                  placeholder="0.1 – 160"
+                />
+                <small class="field-hint">Batas berat: 0.1 – 160 kg</small>
+              </label>
+            </div>
+            <div class="field-row">
+              <label>
+                <span class="label-text">Jenis Laundry</span>
+                <select name="type">
+                  <option>Cuci Kering</option>
+                  <option>Cuci Setrika</option>
+                  <option>Setrika</option>
+                  <option>Bed Cover</option>
+                </select>
+              </label>
+              <label>
+                <span class="label-text">Biaya (Rp)</span>
+                <input name="price" type="number" min="0" required placeholder="20000" />
+              </label>
+            </div>
+            <label>
+              <span class="label-text">Keterangan <small class="optional-tag">(opsional)</small></span>
+              <textarea
+                name="notes"
+                rows="2"
+                maxlength="300"
+                placeholder="Contoh: Pisahkan baju putih, tanpa pewangi, diambil sore"
+              ></textarea>
+            </label>
+            <button class="button button-primary" type="submit">Simpan Pendataan</button>
+          </div>
+          <div id="dashboard-notice" class="app-notice" role="alert" aria-live="polite" hidden></div>
+        </form>
+
+        <section class="panel activity-panel">
+          <div class="panel-heading panel-heading-row">
+            <div>
+              <p class="eyebrow">AKTIVITAS TERBARU</p>
+              <h2>Laundry Dalam Proses</h2>
+            </div>
+            <a class="text-link" href="data-laundry.html">Lihat semua &rarr;</a>
+          </div>
+          <p class="status-hint">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="16" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12.01" y2="8" />
+            </svg>
+            <span>Jika laundry sudah selesai, klik <strong>kotak centang (checkbox)</strong> di samping status untuk menandainya selesai.</span>
+          </p>
+          <div id="active-orders" class="order-list"></div>
+        </section>
+      </section>
+    </main>
+
+    <div id="splash-overlay" class="splash-overlay" aria-live="polite" hidden>
+      <div class="splash-content">
+        <div class="splash-logo-stage">
+          <span class="splash-ring ring-outer"></span>
+          <span class="splash-ring ring-inner"></span>
+          <img class="splash-logo" src="Logo%20LaundryKu.png" alt="Logo LaundryKu" />
+        </div>
+        <h2 class="splash-title">LaundryKu</h2>
+        <div class="splash-network-badge">
+          <span class="live-dot"></span>
+          <span id="splash-status">Menghubungkan ke server...</span>
+          <span id="splash-latency" class="splash-latency"></span>
+        </div>
+        <div class="splash-progress-track">
+          <div id="splash-progress-bar" class="splash-progress-bar"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+    <script src="script.js"></script>
+  </body>
+</html>
